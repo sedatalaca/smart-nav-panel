@@ -64,6 +64,10 @@ Eklenti sitelerde **varsayılan olarak kapalıdır**. Bir sitede kullanmak için
 | `_locales/` | Çeviriler (tr, en, ru) |
 | `YAPILACAKLAR.md` | Planlanan iyileştirmeler |
 
+## Otomatik tarih-saat etiketleri
+
+Varsayılan dala (`main`) yapılan her push, Europe/Istanbul saatine göre `YYYY-MM-DD_HH-MM` biçiminde otomatik bir git etiketi alır (ör. `2027-01-01_16-32`). Aynı dakikada birden fazla push olursa etikete saniye veya sıra eki eklenir.
+
 ## Lisans
 
 Copyright © 2026 LikaGroup (Sedat Alaca-LikaPulse)

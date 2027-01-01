@@ -1,0 +1,85 @@
+name: Auto date-time tag
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-datetime-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create and push date-time tag
+        env:
+          TZ: Europe/Istanbul
+        run: |
+          set -euo pipefail
+
+          git fetch --tags --force
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          tag_exists() {
+            git rev-parse -q --verify "refs/tags/$1" >/dev/null
+          }
+
+          pick_tag() {
+            local base="$1"
+            local candidate="$base"
+            local n=2
+
+            if tag_exists "$candidate"; then
+              candidate="${base}_$(date +'%S')"
+            fi
+
+            while tag_exists "$candidate"; do
+              candidate="${base}_$(date +'%S')-${n}"
+              n=$((n + 1))
+            done
+
+            printf '%s' "$candidate"
+          }
+
+          write_tag() {
+            local tag="$1"
+            {
+              git log -1 --pretty=format:'%s'
+              printf '\n\n'
+              printf 'Author: %s\n' "$(git log -1 --pretty=format:'%an <%ae>')"
+              printf 'Commit: %s\n' "$(git rev-parse HEAD)"
+            } > /tmp/tag-message.txt
+            git tag -a "$tag" -F /tmp/tag-message.txt
+          }
+
+          base="$(date +'%Y-%m-%d_%H-%M')"
+          tag="$(pick_tag "$base")"
+          write_tag "$tag"
+
+          attempt=1
+          until git push origin "refs/tags/${tag}"; do
+            if [ "$attempt" -ge 10 ]; then
+              echo "Failed to push a unique tag after ${attempt} attempts"
+              exit 1
+            fi
+            git fetch --tags --force
+            git tag -d "$tag" >/dev/null 2>&1 || true
+            tag="$(pick_tag "$base")"
+            write_tag "$tag"
+            attempt=$((attempt + 1))
+          done
+
+          echo "Pushed tag: ${tag}"
